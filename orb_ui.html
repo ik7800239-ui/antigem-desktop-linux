@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AntiGem ↔ Jarvis · 3D Agents Orb</title>
+<style>
+  :root {
+    --bg: #0c0e14;
+    --panel: #131620;
+    --panel2: #191d2b;
+    --border: #272c3f;
+    --text: #e5e9f4;
+    --dim: #8c96b0;
+    --cyan: #38bdf8;
+    --purple: #a855f7;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --pink: #ec4899;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  .layout {
+    display: grid;
+    grid-template-rows: 52px 1fr;
+    height: 100vh;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    background: #10131c;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pill {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--dim);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #64748b;
+  }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .spacer { flex: 1; }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    transition: background .15s, border-color .15s, transform .08s;
+  }
+  button:hover { background: #23293c; border-color: #3f4868; }
+  button:active { transform: scale(0.98); }
+  button.primary {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: var(--cyan);
+    color: #e0f6ff;
+  }
+  button.approve {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: var(--green);
+    color: #d1fae5;
+  }
+  button.danger {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.6);
+    color: #fecaca;
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1.45fr 340px;
+    min-height: 0;
+  }
+  @media (max-width: 960px) {
+    .main { grid-template-columns: 1.25fr 265px; }
+    .topbar { gap: 6px; padding: 0 8px; }
+    #pillCount { display: none; }
+  }
+  @media (max-width: 660px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: 1fr 190px; }
+    .stage-wrap { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+  .stage-wrap {
+    position: relative;
+    background: radial-gradient(circle at 50% 48%, rgba(56, 189, 248, 0.11), rgba(168, 85, 247, 0.04) 45%, transparent 72%), var(--bg);
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  #orbCanvas {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    display: block;
+    cursor: grab;
+  }
+  #orbCanvas.dragging {
+    cursor: grabbing;
+  }
+  .stage-hud {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    z-index: 4;
+  }
+  .hud-chip {
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(16, 19, 28, 0.78);
+    border: 1px solid var(--border);
+    color: var(--dim);
+    backdrop-filter: blur(6px);
+  }
+  .preview-banner {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    font-size: 11.5px;
+  }
+  .preview-banner.show { display: flex; }
+  .stage-footer {
+    padding: 10px 14px;
+    background: rgba(16, 19, 28, 0.94);
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .cmd-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  input, select, textarea {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    font-family: inherit;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--cyan);
+  }
+  .cmd-row input { flex: 1; }
+  .approval-banner {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.13);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    font-size: 12px;
+  }
+  .approval-banner.show { display: flex; }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    min-height: 0;
+  }
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: #10131c;
+  }
+  .tab {
+    flex: 1;
+    border: none;
+    border-radius: 0;
+    padding: 10px 8px;
+    background: transparent;
+    color: var(--dim);
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active {
+    color: var(--cyan);
+    border-bottom-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.06);
+  }
+  .tab-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .tab-body.active { display: flex; }
+
+  .msg {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .msg.command { border-left: 3px solid var(--cyan); }
+  .msg.plan { border-left: 3px solid var(--amber); }
+  .msg.approve { border-left: 3px solid var(--green); }
+  .msg.result { border-left: 3px solid var(--purple); }
+  .msg-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: var(--cyan);
+  }
+  .msg-api {
+    font-size: 10.5px;
+    color: var(--dim);
+    font-weight: 500;
+  }
+  .agent-card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .agent-card.selected { border-color: var(--cyan); }
+  .agent-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .api-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #0d1018;
+    border: 1px solid var(--border);
+    color: #c7d2fe;
+  }
+  .form-box {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .form-box label { font-size: 11px; color: var(--dim); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <header class="topbar">
+    <div class="brand">
+      <span style="color:var(--cyan)">⚛</span>
+      <span>Jarvis ↔ AntiGem · 3D Split Orb</span>
+    </div>
+    <span class="pill" id="pillJarvis"><span class="dot" id="dotJarvis"></span><span id="txtJarvis">Jarvis Peer (1249)</span></span>
+    <span class="pill" id="pillOrb"><span class="dot on" id="dotOrb"></span><span id="txtOrbMode">IDLE</span></span>
+    <span class="pill" id="pillCount">5 Agents Active</span>
+    <div class="spacer"></div>
+    <label style="font-size:11.5px; color:var(--dim); display:flex; align-items:center; gap:5px; cursor:pointer;">
+      <input type="checkbox" id="chkDiscussFirst" checked> Discuss before Start
+    </label>
+    <button class="primary" onclick="openTab('agents')">+ Add Sub-Agent</button>
+    <button onclick="refreshState()">↻ Sync</button>
+  </header>
+
+  <div class="main">
+    <section class="stage-wrap">
+      <div class="stage-hud">
+        <span class="hud-chip">Drag 3D · Scroll Zoom</span>
+        <button class="hud-chip" style="padding:3px 9px; cursor:pointer; color:#cbd5e1;" onclick="resetCamera3D()">⟲ Reset 3D</button>
+      </div>
+      <canvas id="orbCanvas"></canvas>
+
+      <div class="stage-footer">
+        <div class="preview-banner" id="previewBanner">
+          <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+            <strong style="color:var(--cyan)">🌐 LIVE PREVIEW:</strong>
+            <span id="previewUrlText" style="color:#e2e8f0;"></span>
+          </span>
+          <button class="primary" style="padding:4px 9px; font-size:11px;" onclick="triggerPreviewPane(false)">⬜ Show in Preview</button>
+          <button style="padding:4px 9px; font-size:11px;" onclick="triggerPreviewPane(true)">↗ Mini Browser</button>
+        </div>
+        <div class="approval-banner" id="approvalBanner">
+          <span style="flex:1">
+            <strong style="color:var(--amber)">DISCUSSED &amp; READY:</strong>
+            <span id="approvalText">Agents discussed the command. Waiting for your START command.</span>
+          </span>
+          <button class="approve" onclick="approveWork()">▶ START WORK</button>
+          <button class="danger" onclick="rejectWork()">✕ HOLD</button>
+        </div>
+
+        <div class="cmd-row">
+          <input id="cmdInput" type="text" placeholder="Command dein (e.g. 'Ek 2D game banao' ya 'Workspace inspect karo') — Jarvis + AntiGem pehle discuss karenge...">
+          <button class="primary" onclick="sendCommand()">💬 Discuss</button>
+          <button class="approve" id="btnQuickStart" style="display:none" onclick="approveWork()">▶ Start Now</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="tabs">
+        <button class="tab active" data-tab="discuss" onclick="openTab('discuss')">💬 Discussion &amp; Plan</button>
+        <button class="tab" data-tab="agents" onclick="openTab('agents')">🤖 3D Agents &amp; APIs</button>
+      </div>
+
+      <div class="tab-body active" id="tab-discuss">
+        <div id="discussionList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+
+      <div class="tab-body" id="tab-agents">
+        <form class="form-box" onsubmit="submitNewAgent(event)">
+          <div style="font-weight:700; font-size:12px; color:var(--cyan);">+ Add Unlimited Custom Sub-Agent</div>
+          <div class="row2">
+            <input id="newName" placeholder="Name (e.g. Game Dev)" required>
+            <select id="newRole">
+              <option value="worker">Worker</option>
+              <option value="researcher">Researcher</option>
+              <option value="coder">Coder</option>
+              <option value="antigravity">Antigravity</option>
+              <option value="qa">QA / Tester</option>
+              <option value="custom">Custom Role</option>
+            </select>
+          </div>
+          <div class="row2">
+            <select id="newApi"></select>
+            <input id="newModel" placeholder="Model (auto from API if blank)">
+          </div>
+          <textarea id="newPrompt" rows="2" placeholder="Role instructions (e.g. Convert & test Linux game builds)"></textarea>
+          <button type="submit" class="primary">+ Add to 3D Orb</button>
+        </form>
+
+        <div id="agentsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+let coopState = null;
+let selectedAgentId = null;
+let nodePositions = new Map();
+let phase = 0;
+
+function openTab(tab) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.tab-body').forEach(el => el.classList.toggle('active', el.id === 'tab-' + tab));
+}
+
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== null) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (data.state) applyState(data.state);
+  return data;
+}
+
+async function refreshState() {
+  try { await api('/api/coop/state'); } catch {}
+}
+
+function connectWs() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${location.host}/coop-ws`);
+  ws.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'coop_state' && msg.state) applyState(msg.state);
+    } catch {}
+  };
+  ws.onclose = () => setTimeout(connectWs, 1000);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function applyState(st) {
+  coopState = st;
+  if (typeof kickOrbRender === 'function') kickOrbRender(350);
+  const orb = st.orb || {};
+  const peer = st.peer || {};
+  document.getElementById('dotJarvis').className = 'dot ' + (peer.jarvisOnline ? 'on' : 'warn');
+  document.getElementById('txtJarvis').textContent = peer.jarvisOnline ? 'Jarvis ● Connected' : 'Jarvis (Standby · Start Mark-LVII)';
+
+  const dotOrb = document.getElementById('dotOrb');
+  dotOrb.className = 'dot ' + (orb.mode === 'awaiting_approval' ? 'warn' : 'on');
+  document.getElementById('txtOrbMode').textContent = `${String(orb.mode || 'idle').toUpperCase()}`;
+
+  const activeCount = (st.agents || []).filter(a => a.enabled).length;
+  document.getElementById('pillCount').textContent = `${activeCount}/${(st.agents || []).length} Agents Active`;
+
+  document.getElementById('chkDiscussFirst').checked = orb.discussBeforeStart !== false;
+
+  const waitBanner = document.getElementById('approvalBanner');
+  const btnQuick = document.getElementById('btnQuickStart');
+  if (orb.pendingApproval) {
+    waitBanner.classList.add('show');
+    btnQuick.style.display = 'inline-block';
+    document.getElementById('approvalText').textContent =
+      `Command "${orb.activeCommand}" discussed by ${activeCount} agents. Say "start" in Jarvis or click ▶ START WORK.`;
+  } else {
+    waitBanner.classList.remove('show');
+    btnQuick.style.display = 'none';
+  }
+
+  const prevBanner = document.getElementById('previewBanner');
+  const prevText = document.getElementById('previewUrlText');
+  if (st.preview && st.preview.url) {
+    prevBanner.classList.add('show');
+    prevText.textContent = st.preview.title ? `${st.preview.title} (${st.preview.url})` : st.preview.url;
+  } else {
+    prevBanner.classList.remove('show');
+    prevText.textContent = '';
+  }
+
+  populateApiSelect(st.apis || []);
+  renderDiscussions(st.discussions || []);
+  renderAgents(st.agents || [], st.apis || []);
+}
+
+function populateApiSelect(apis) {
+  const sel = document.getElementById('newApi');
+  const cur = sel.value;
+  sel.innerHTML = apis.map(a =>
+    `<option value="${esc(a.id)}">${esc(a.label)} (${a.configured ? 'Ready' : 'Key/CLI needed'})</option>`
+  ).join('');
+  if (cur) sel.value = cur;
+}
+
+function renderDiscussions(items) {
+  const box = document.getElementById('discussionList');
+  if (!items.length) {
+    box.innerHTML = '<div class="msg">Abhi koi discussion nahi hai. Upar command type karein ya Jarvis ko bolen — pehle Jarvis + AntiGem + Sub-Agents discuss karenge, phir aapke bolne par kaam shuru hoga.</div>';
+    return;
+  }
+  box.innerHTML = items.slice(-40).map(m => {
+    const t = new Date(m.ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const apiTag = m.meta?.api ? `<span class="msg-api">${esc(m.meta.api)}${m.meta.model ? ' · ' + esc(m.meta.model) : ''}</span>` : `<span class="msg-api">${t}</span>`;
+    return `<div class="msg ${esc(m.kind)}">
+      <div class="msg-head"><span>${esc(m.speaker)}</span>${apiTag}</div>
+      <div>${esc(m.text).replace(/\n/g, '<br>')}</div>
+    </div>`;
+  }).join('');
+  box.parentElement.scrollTop = box.parentElement.scrollHeight;
+}
+
+function renderAgents(agents, apis) {
+  const box = document.getElementById('agentsList');
+  const apiOptions = (curId) => apis.map(a =>
+    `<option value="${esc(a.id)}" ${a.id === curId ? 'selected' : ''}>${esc(a.label)} (${esc(a.model)})</option>`
+  ).join('');
+
+  box.innerHTML = agents.map(ag => `
+    <div class="agent-card ${selectedAgentId === ag.id ? 'selected' : ''}" onclick="selectedAgentId='${esc(ag.id)}'">
+      <div class="agent-top">
+        <span class="swatch" style="background:${esc(ag.color)}"></span>
+        <strong style="flex:1; font-size:13px;">${esc(ag.name)} <span style="font-weight:400; color:var(--dim); font-size:11px;">[${esc(ag.role)}]</span></strong>
+        <label style="font-size:11px; color:var(--dim);">
+          <input type="checkbox" ${ag.enabled ? 'checked' : ''} onchange="toggleAgent('${esc(ag.id)}', this.checked)"> Active
+        </label>
+        ${ag.builtin ? '' : `<button class="danger" style="padding:2px 7px; font-size:11px;" onclick="deleteAgent('${esc(ag.id)}')">✕</button>`}
+      </div>
+      <div class="api-badge">
+        <span class="dot ${ag.apiReady ? 'on' : 'warn'}"></span>
+        <span>API: <strong>${esc(ag.apiLabel || ag.apiId)}</strong> · ${esc(ag.model || 'default')}</span>
+      </div>
+      <div style="font-size:11.5px; color:var(--dim);">${esc(ag.detail)}</div>
+      <div class="row2">
+        <select onchange="changeAgentApi('${esc(ag.id)}', this.value)">${apiOptions(ag.apiId)}</select>
+        <input value="${esc(ag.model || '')}" placeholder="Model" onchange="changeAgentModel('${esc(ag.id)}', this.value)">
+      </div>
+    </div>
+  `).join('');
+}
+
+async function sendCommand() {
+  const inp = document.getElementById('cmdInput');
+  const cmd = inp.value.trim();
+  if (!cmd) return;
+  inp.value = '';
+  await api('/api/coop/command', 'POST', { command: cmd, source: 'orb_ui' });
+}
+
+async function approveWork() {
+  await api('/api/coop/approve', 'POST', { approvedBy: 'orb_ui' });
+}
+
+async function rejectWork() {
+  await api('/api/coop/reject', 'POST', { reason: 'User asked to hold/revise' });
+}
+
+async function triggerPreviewPane(openExternal = false) {
+  const url = coopState?.preview?.url;
+  if (!url) return;
+  await api('/api/coop/preview', 'POST', { url, openExternal, trigger: true });
+}
+
+async function submitNewAgent(ev) {
+  ev.preventDefault();
+  const name = document.getElementById('newName').value.trim();
+  const role = document.getElementById('newRole').value;
+  const apiId = document.getElementById('newApi').value;
+  const model = document.getElementById('newModel').value.trim();
+  const instructions = document.getElementById('newPrompt').value.trim();
+  await api('/api/coop/agents', 'POST', { name, role, apiId, model, instructions });
+  document.getElementById('newName').value = '';
+  document.getElementById('newModel').value = '';
+  document.getElementById('newPrompt').value = '';
+}
+
+async function toggleAgent(id, enabled) {
+  await api(`/api/coop/agents/${encodeURIComponent(id)}`, 'PATCH', { enabled });
+}
+async function changeAgentApi(id, apiId) {
+  await api(`/api/coop/agents/${encodeURIComponent(id)}`, 'PATCH', { apiId });
+}
+async function changeAgentModel(id, model) {
+  await api(`/api/coop/agents/${encodeURIComponent(id)}`, 'PATCH', { model });
+}
+async function deleteAgent(id) {
+  await api(`/api/coop/agents/${encodeURIComponent(id)}`, 'DELETE');
+}
+
+document.getElementById('chkDiscussFirst').addEventListener('change', (e) => {
+  api('/api/coop/settings', 'POST', { discussBeforeStart: e.target.checked });
+});
+document.getElementById('cmdInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendCommand();
+});
+
+// ── Interactive 3D Perspective Orb & Agents Renderer (Pure Canvas 2D 3D Math) ─
+const canvas = document.getElementById('orbCanvas');
+const ctx = canvas.getContext('2d');
+
+let camYaw = 0.35;
+let camPitch = -0.28;
+let camZoom = 1.0;
+let autoSpin = true;
+let dragState = null;
+
+function resetCamera3D() {
+  camYaw = 0.35;
+  camPitch = -0.28;
+  camZoom = 1.0;
+  autoSpin = true;
+  kickOrbRender(450);
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  dragState = { x: e.clientX, y: e.clientY, yaw: camYaw, pitch: camPitch, moved: false };
+  canvas.classList.add('dragging');
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  kickOrbRender(450);
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!dragState) return;
+  const dx = e.clientX - dragState.x;
+  const dy = e.clientY - dragState.y;
+  if (Math.hypot(dx, dy) > 4) {
+    dragState.moved = true;
+    autoSpin = false;
+  }
+  camYaw = dragState.yaw + dx * 0.0085;
+  camPitch = Math.max(-1.25, Math.min(1.25, dragState.pitch + dy * 0.0075));
+  kickOrbRender(250);
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  const wasClick = dragState && !dragState.moved;
+  dragState = null;
+  canvas.classList.remove('dragging');
+  kickOrbRender(250);
+  if (wasClick) {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    // Check foreground-most hits first
+    const hits = [...nodePositions.entries()].sort((a, b) => (b[1].scale || 1) - (a[1].scale || 1));
+    for (const [id, pos] of hits) {
+      if (Math.hypot(mx - pos.x, my - pos.y) <= pos.r + 12) {
+        selectedAgentId = id;
+        openTab('agents');
+        if (coopState) renderAgents(coopState.agents || [], coopState.apis || []);
+        return;
+      }
+    }
+  }
+});
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  camZoom = Math.max(0.62, Math.min(1.65, camZoom * (e.deltaY > 0 ? 0.93 : 1.08)));
+  kickOrbRender(350);
+}, { passive: false });
+
+function project3D(x, y, z, cx, cy, baseFov) {
+  const cy1 = Math.cos(camYaw), sy1 = Math.sin(camYaw);
+  const cp1 = Math.cos(camPitch), sp1 = Math.sin(camPitch);
+  const x1 = x * cy1 - z * sy1;
+  const z1 = x * sy1 + z * cy1;
+  const y2 = y * cp1 - z1 * sp1;
+  const z2 = y * sp1 + z1 * cp1;
+  const fov = Math.max(240, baseFov) * camZoom;
+  const scale = fov / Math.max(120, fov + z2);
+  return { x: cx + x1 * scale, y: cy + y2 * scale, scale, z: z2 };
+}
+
+function rotateTilt3D(x, y, z, tiltX, tiltZ) {
+  const cx1 = Math.cos(tiltX), sx1 = Math.sin(tiltX);
+  const y1 = y * cx1 - z * sx1;
+  const z1 = y * sx1 + z * cx1;
+  const cz1 = Math.cos(tiltZ), sz1 = Math.sin(tiltZ);
+  return {
+    x: x * cz1 - y1 * sz1,
+    y: x * sz1 + y1 * cz1,
+    z: z1,
+  };
+}
+
+// Safe rounded rect helper across all WebKitGTK & Chromium versions
+function drawRoundRect(c, x, y, w, h, r) {
+  if (typeof c.roundRect === 'function') {
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+  } else {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+}
+
+function draw3DRing(radius, tiltX, tiltZ, spinOffset, color, alpha, lineWidth, cx, cy, fov) {
+  const segs = 44;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI * 2 + spinOffset;
+    const a1 = ((i + 1) / segs) * Math.PI * 2 + spinOffset;
+    const p0Raw = rotateTilt3D(Math.cos(a0) * radius, 0, Math.sin(a0) * radius, tiltX, tiltZ);
+    const p1Raw = rotateTilt3D(Math.cos(a1) * radius, 0, Math.sin(a1) * radius, tiltX, tiltZ);
+    const p0 = project3D(p0Raw.x, p0Raw.y, p0Raw.z, cx, cy, fov);
+    const p1 = project3D(p1Raw.x, p1Raw.y, p1Raw.z, cx, cy, fov);
+    const depthFade = p0.z > 0 ? 0.32 : 1.0;
+    ctx.globalAlpha = alpha * depthFade;
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawAgentCharacter3D(p, ag) {
+  const s = Math.max(0.55, Math.min(1.45, p.scale));
+  const depthAlpha = Math.max(0.52, Math.min(1.0, 0.92 - p.z / 760));
+  const r = 22 * s;
+  ctx.save();
+  ctx.globalAlpha = depthAlpha;
+
+  // Ground / orbital shadow ellipse underneath node
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y + r + 8 * s, r * 0.85, r * 0.25, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+  ctx.fill();
+
+  // Active 3D halo pulse
+  if (ag.status === 'working' || ag.status === 'discussing' || ag.status === 'awaiting_approval') {
+    const gr = (28 + Math.sin(phase * 4) * 3.5) * s;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, gr, 0, Math.PI * 2);
+    ctx.strokeStyle = ag.color;
+    ctx.globalAlpha = depthAlpha * (ag.status === 'working' ? 0.8 : 0.5);
+    ctx.lineWidth = 2.4 * s;
+    ctx.stroke();
+    ctx.globalAlpha = depthAlpha;
+  }
+
+  // 3D Sphere-shaded node
+  const nodeGrad = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.35, r * 0.15, p.x, p.y, r);
+  nodeGrad.addColorStop(0, ag.enabled ? '#26314d' : '#1b2030');
+  nodeGrad.addColorStop(1, '#0e1320');
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+  ctx.fillStyle = nodeGrad;
+  ctx.fill();
+  ctx.lineWidth = (selectedAgentId === ag.id ? 3 : 2) * s;
+  ctx.strokeStyle = ag.enabled ? ag.color : '#334155';
+  ctx.stroke();
+
+  // Vector visor/emblem scaled to 3D perspective
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(s, s);
+  ctx.fillStyle = ag.enabled ? ag.color : '#64748b';
+  ctx.strokeStyle = ag.enabled ? ag.color : '#64748b';
+  if (ag.role === 'antigravity') {
+    ctx.beginPath();
+    ctx.moveTo(0, -11); ctx.lineTo(10, 4); ctx.lineTo(-10, 4); ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(-6, 6, 12, 2.2);
+  } else if (ag.role === 'researcher') {
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(-1, -2, 6.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(4, 3); ctx.lineTo(10, 9); ctx.lineWidth = 2.8; ctx.stroke();
+  } else if (ag.role === 'coder') {
+    ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('</>', 0, 1);
+  } else if (ag.role === 'worker') {
+    ctx.fillRect(-7.5, -6.5, 15, 11);
+    ctx.fillStyle = '#0c0e14';
+    ctx.fillRect(-4.5, -3, 3.5, 3.5); ctx.fillRect(1, -3, 3.5, 3.5);
+  } else {
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 3.8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  // Name + status + API pill
+  ctx.textAlign = 'center';
+  const fontScale = Math.max(0.75, Math.min(1.18, s));
+  ctx.font = `bold ${Math.round(12 * fontScale)}px system-ui, sans-serif`;
+  ctx.fillStyle = ag.enabled ? '#f1f5f9' : '#64748b';
+  ctx.fillText(ag.name, p.x, p.y + r + 14 * fontScale);
+
+  ctx.font = `${Math.round(10 * fontScale)}px system-ui, sans-serif`;
+  ctx.fillStyle = ag.status === 'working' ? '#34d399' : (ag.status === 'awaiting_approval' ? '#fbbf24' : '#94a3b8');
+  ctx.fillText(`${String(ag.status || 'idle').toUpperCase()} · ${ag.role}`, p.x, p.y + r + 27 * fontScale);
+
+  const apiText = `API: ${ag.apiLabel || ag.apiId || 'Auto'}`;
+  ctx.font = `${Math.round(9.5 * fontScale)}px monospace`;
+  const tw = Math.min(176 * fontScale, ctx.measureText(apiText).width + 14);
+  const pillY = p.y + r + 33 * fontScale;
+  ctx.fillStyle = 'rgba(12, 16, 27, 0.92)';
+  ctx.strokeStyle = ag.apiReady ? 'rgba(16,185,129,0.58)' : 'rgba(245,158,11,0.58)';
+  ctx.lineWidth = 1;
+  drawRoundRect(ctx, p.x - tw / 2, pillY, tw, 17 * fontScale, 6);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = ag.apiReady ? '#a7f3d0' : '#fde68a';
+  ctx.fillText(apiText.slice(0, 26), p.x, pillY + 11.5 * fontScale);
+  ctx.restore();
+}
+
+function drawCentralOrb3D(cx, cy, fov, orb) {
+  const centerProj = project3D(0, 0, 0, cx, cy, fov);
+  const orbColor = orb.mode === 'awaiting_approval' ? '#f59e0b'
+    : (orb.mode === 'working' ? '#10b981' : (orb.mode === 'discussing' ? '#a855f7' : '#38bdf8'));
+  const orbR = (42 + Math.sin(phase * 2.2) * 3.2) * camZoom;
+
+  // Volumetric 3D core glow
+  const grad = ctx.createRadialGradient(
+    centerProj.x - orbR * 0.25, centerProj.y - orbR * 0.25, 3,
+    centerProj.x, centerProj.y, orbR * 2.2
+  );
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.24, orbColor);
+  grad.addColorStop(0.68, 'rgba(56,189,248,0.16)');
+  grad.addColorStop(1, 'rgba(12,14,20,0)');
+  ctx.beginPath();
+  ctx.arc(centerProj.x, centerProj.y, orbR * 2.2, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Three gyroscopic 3D wireframe latitude/longitude core rings
+  draw3DRing(orbR + 12, 0.45, phase * 0.3, phase * 0.65, orbColor, 0.85, 2.0, cx, cy, fov);
+  draw3DRing(orbR + 20, -0.85, -phase * 0.22, -phase * 0.45, '#a855f7', 0.65, 1.6, cx, cy, fov);
+  draw3DRing(orbR + 28, Math.PI / 2.2, phase * 0.15, phase * 0.32, '#38bdf8', 0.42, 1.3, cx, cy, fov);
+
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('3D ORB CORE', centerProj.x, centerProj.y - 2);
+  ctx.font = '10px monospace';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText(String(orb.mode || 'idle').toUpperCase(), centerProj.x, centerProj.y + 13);
+
+  if (orb.headline) {
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(orb.headline.slice(0, 68), centerProj.x, centerProj.y + orbR + 40);
+  }
+}
+
+let orbPaused = false;
+let orbTimer = null;
+let orbRaf = null;
+let lastFrameTs = 0;
+let boostUntil = 0;
+
+function stopOrbLoop() {
+  if (orbTimer !== null) {
+    clearTimeout(orbTimer);
+    orbTimer = null;
+  }
+  if (orbRaf !== null) {
+    cancelAnimationFrame(orbRaf);
+    orbRaf = null;
+  }
+  lastFrameTs = 0;
+}
+
+function scheduleNextFrame(intervalMs) {
+  if (orbPaused || document.hidden) return;
+  if (orbTimer !== null) {
+    clearTimeout(orbTimer);
+    orbTimer = null;
+  }
+  if (orbRaf !== null) {
+    cancelAnimationFrame(orbRaf);
+    orbRaf = null;
+  }
+  if (intervalMs <= 36) {
+    orbRaf = requestAnimationFrame(renderFrame);
+  } else {
+    orbTimer = setTimeout(() => {
+      orbTimer = null;
+      if (!orbPaused && !document.hidden) {
+        orbRaf = requestAnimationFrame(renderFrame);
+      }
+    }, intervalMs);
+  }
+}
+
+function kickOrbRender(boostMs = 350) {
+  boostUntil = Math.max(boostUntil, performance.now() + boostMs);
+  if (orbPaused || document.hidden) return;
+  if (orbRaf === null) {
+    if (orbTimer !== null) {
+      clearTimeout(orbTimer);
+      orbTimer = null;
+    }
+    orbRaf = requestAnimationFrame(renderFrame);
+  }
+}
+
+window.__setOrbPaused = (paused) => {
+  orbPaused = Boolean(paused);
+  if (orbPaused) {
+    stopOrbLoop();
+  } else {
+    kickOrbRender(350);
+  }
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopOrbLoop();
+  } else if (!orbPaused) {
+    kickOrbRender(350);
+  }
+});
+window.addEventListener('resize', () => kickOrbRender(250));
+
+function renderFrame(nowTs = performance.now()) {
+  orbRaf = null;
+  if (orbPaused || document.hidden) {
+    stopOrbLoop();
+    return;
+  }
+
+  const dtMs = lastFrameTs ? Math.min(250, Math.max(8, nowTs - lastFrameTs)) : 16.67;
+  lastFrameTs = nowTs;
+  const dtScale = dtMs / 16.67;
+
+  phase += 0.022 * dtScale;
+  if (autoSpin && !dragState) {
+    camYaw += 0.0024 * dtScale;
+  }
+
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const st = coopState || { orb: { mode: 'idle', headline: 'Connecting…' }, agents: [], flows: [] };
+  const agents = st.agents || [];
+  const orb = st.orb || {};
+  const flows = st.flows || [];
+
+  const isInteracting = Boolean(dragState || nowTs < boostUntil);
+  const isBusy = Boolean(
+    orb.mode === 'working' ||
+    orb.mode === 'discussing' ||
+    flows.length > 0 ||
+    agents.some((a) => a.status === 'working' || a.status === 'discussing')
+  );
+  const nextIntervalMs = isInteracting ? 32 : (isBusy ? 90 : 200);
+
+  if (w < 4 || h < 4) {
+    scheduleNextFrame(280);
+    return;
+  }
+
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w / 2;
+  const cy = h / 2 - 12;
+  const fov = Math.max(380, Math.min(w, h) * 1.15);
+
+  // Subtle 3D horizon grid ring beneath scene
+  const baseRadius = Math.max(135, Math.min(Math.min(w, h) * 0.36, 250));
+  draw3DRing(baseRadius, 0.34, -0.16, 0, '#38bdf8', 0.22, 1.2, cx, cy, fov);
+  if (agents.length > 6) {
+    draw3DRing(baseRadius * 1.38, -0.40, 0.22, 0, '#a855f7', 0.18, 1.1, cx, cy, fov);
+  }
+
+  // Compute true 3D orbital coordinates + projections for unlimited agents
+  nodePositions.clear();
+  const projectedAgents = [];
+  agents.forEach((ag, i) => {
+    const ring = i < 6 ? 0 : 1;
+    const countInRing = ring === 0 ? Math.min(agents.length, 6) : agents.length - 6;
+    const idxInRing = ring === 0 ? i : i - 6;
+    const baseAngle = -Math.PI / 2 + (idxInRing * Math.PI * 2) / Math.max(1, countInRing) + ring * 0.42;
+    const orbAngle = baseAngle + (ag.status === 'working' ? phase * 0.22 : 0);
+    const radius = ring === 0 ? baseRadius : baseRadius * 1.38;
+    const tiltX = ring === 0 ? 0.34 : -0.40;
+    const tiltZ = ring === 0 ? -0.16 : 0.22;
+    const raw3D = rotateTilt3D(
+      Math.cos(orbAngle) * radius,
+      Math.sin(phase * 1.4 + i) * 14,
+      Math.sin(orbAngle) * radius,
+      tiltX,
+      tiltZ
+    );
+    const proj = project3D(raw3D.x, raw3D.y, raw3D.z, cx, cy, fov);
+    nodePositions.set(ag.id, { x: proj.x, y: proj.y, r: 22 * proj.scale, scale: proj.scale, z: proj.z, raw3D });
+    projectedAgents.push({ ag, proj, raw3D });
+  });
+
+  // Draw 3D curved energy beams & traveling detail packets Orb <-> Agents
+  const now = Date.now();
+  const centerProj = project3D(0, 0, 0, cx, cy, fov);
+
+  for (const { ag, proj, raw3D } of projectedAgents) {
+    const midRaw = { x: raw3D.x * 0.5, y: raw3D.y * 0.5 - 28, z: raw3D.z * 0.5 };
+    const mid = project3D(midRaw.x, midRaw.y, midRaw.z, cx, cy, fov);
+    ctx.beginPath();
+    ctx.moveTo(centerProj.x, centerProj.y);
+    ctx.quadraticCurveTo(mid.x, mid.y, proj.x, proj.y);
+    ctx.strokeStyle = ag.enabled ? ag.color : '#334155';
+    ctx.globalAlpha = (ag.status === 'working' || ag.status === 'discussing') ? 0.62 : 0.22;
+    ctx.lineWidth = ((ag.status === 'working' || ag.status === 'discussing') ? 2.2 : 1.1) * proj.scale;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    if (ag.status === 'working' || ag.status === 'discussing') {
+      const t = (phase * 0.68) % 1;
+      const omt = 1 - t;
+      const px = omt * omt * centerProj.x + 2 * omt * t * mid.x + t * t * proj.x;
+      const py = omt * omt * centerProj.y + 2 * omt * t * mid.y + t * t * proj.y;
+      ctx.beginPath();
+      ctx.arc(px, py, 4.2 * (1 + t * (proj.scale - 1)), 0, Math.PI * 2);
+      ctx.fillStyle = ag.color;
+      ctx.fill();
+    }
+  }
+
+  for (const fl of flows) {
+    const age = (now - fl.ts) / 2200;
+    if (age < 0 || age > 1) continue;
+    const fromP = fl.from === 'orb' ? { ...centerProj, raw3D: { x: 0, y: 0, z: 0 } } : nodePositions.get(fl.from);
+    const toP = fl.to === 'orb' ? { ...centerProj, raw3D: { x: 0, y: 0, z: 0 } } : nodePositions.get(fl.to);
+    if (!fromP || !toP) continue;
+    const px = fromP.x + (toP.x - fromP.x) * age;
+    const py = fromP.y + (toP.y - fromP.y) * age - Math.sin(age * Math.PI) * 22;
+    ctx.beginPath();
+    ctx.arc(px, py, 5.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    if (fl.label) {
+      ctx.font = '10px system-ui, sans-serif';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.textAlign = 'center';
+      ctx.fillText(fl.label, px, py - 10);
+    }
+  }
+
+  // Painter's algorithm sort: draw far agents behind 3D Orb, near agents in front!
+  const drawQueue = [
+    { kind: 'orb', z: 0 },
+    ...projectedAgents.map((item) => ({ kind: 'agent', z: item.proj.z, item })),
+  ].sort((a, b) => b.z - a.z);
+
+  for (const entry of drawQueue) {
+    if (entry.kind === 'orb') {
+      drawCentralOrb3D(cx, cy, fov, orb);
+    } else {
+      drawAgentCharacter3D(entry.item.proj, entry.item.ag);
+    }
+  }
+
+  scheduleNextFrame(nextIntervalMs);
+}
+
+refreshState();
+connectWs();
+kickOrbRender(350);
+</script>
+</body>
+</html>
